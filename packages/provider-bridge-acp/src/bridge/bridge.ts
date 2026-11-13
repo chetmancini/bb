@@ -2990,10 +2990,22 @@ function emitSessionUpdate(
   } else if (session.activePromptKind === "agent") {
     armAgentTurnQuietTimer(session);
   }
+  if (echoesBbPrompt(session, update)) {
+    return;
+  }
   emitForSession(session, ACP_UPDATE_METHOD, {
     threadId: session.bbThreadId,
     update,
   });
+}
+
+function echoesBbPrompt(session: AcpThreadSession, update: unknown): boolean {
+  return (
+    isJsonObject(update) &&
+    update["sessionUpdate"] === "user_message_chunk" &&
+    (session.activePromptKind === "turn" ||
+      session.activePromptKind === "compaction")
+  );
 }
 
 async function releaseSession(session: AcpThreadSession): Promise<void> {

@@ -15,6 +15,9 @@
  * - FAKE_ACP_FORK_REUSE_SOURCE_ID=1
  *                            → return the source session id from session/fork
  * - FAKE_ACP_USAGE_ON_LOAD=1 → report context usage during session/load
+ * - FAKE_ACP_REPLAY_ON_LOAD=1
+ *                            → replay a user message and its answer during
+ *                              session/load
  * - FAKE_ACP_USAGE_SESSION_ID
  *                            → override the usage notification session id
  * - FAKE_ACP_MODEL_LINES     → stdout for the agent's `--list-models` mode
@@ -101,6 +104,9 @@
  * - "then-unprompted-stream"     → message chunks and a finished tool call
  * - "then-unprompted-permission" → a permission request, then its outcome
  * - "then-unprompted-open-tool"  → a tool call that stays in progress
+ * - "then-external-user-message" → echo the prompt as a user message chunk,
+ *                                  then a user message from another client
+ *                                  and its answer
  * - "hang-with-open-command"     → start a command, then hang until cancelled
  *                                  without ever closing it (Cursor's shape)
  * - "stop-reason:<reason>"       → end the turn with that stop reason
@@ -125,6 +131,7 @@ const forkIdOnly = process.env.FAKE_ACP_FORK_ID_ONLY === "1";
 const resumeIdOnly = process.env.FAKE_ACP_RESUME_ID_ONLY === "1";
 let forkSerial = 0;
 const usageOnLoad = process.env.FAKE_ACP_USAGE_ON_LOAD === "1";
+const replayOnLoad = process.env.FAKE_ACP_REPLAY_ON_LOAD === "1";
 const usageSessionId = process.env.FAKE_ACP_USAGE_SESSION_ID;
 const modelConfig = process.env.FAKE_ACP_MODEL_CONFIG === "1";
 const modelsField = process.env.FAKE_ACP_MODELS_FIELD === "1";
@@ -270,6 +277,13 @@ function notifyUpdate(update, targetSessionId = activeSessionId) {
 function messageChunk(text) {
   return {
     sessionUpdate: "agent_message_chunk",
+    content: { type: "text", text },
+  };
+}
+
+function userMessageChunk(text) {
+  return {
+    sessionUpdate: "user_message_chunk",
     content: { type: "text", text },
   };
 }
@@ -703,6 +717,13 @@ async function handlePrompt(message) {
       });
       notifyUpdate(messageChunk(" unprompted two"));
     }, UNPROMPTED_DELAY_MS);
+  } else if (text.includes("then-external-user-message")) {
+    notifyUpdate(userMessageChunk(text));
+    notifyUpdate(messageChunk("prompted reply"));
+    setTimeout(() => {
+      notifyUpdate(userMessageChunk("message from another client"));
+      notifyUpdate(messageChunk("reply to the other client"));
+    }, UNPROMPTED_DELAY_MS);
   } else if (text.includes("then-unprompted-permission")) {
     notifyUpdate(messageChunk("prompted reply"));
     setTimeout(() => {
@@ -1036,6 +1057,16 @@ async function handleMessage(message) {
       }
       if (loadSession) {
         captureMcpServers(message);
+        if (replayOnLoad) {
+          notifyUpdate(
+            userMessageChunk("earlier question"),
+            message.params?.sessionId,
+          );
+          notifyUpdate(
+            messageChunk("earlier answer"),
+            message.params?.sessionId,
+          );
+        }
         if (usageOnLoad) {
           notifyUpdate(
             { sessionUpdate: "usage_update", used: 24_000, size: 128_000 },

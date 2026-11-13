@@ -5188,6 +5188,44 @@ describe("acp bridge: work the agent starts on its own", () => {
     return threadEventsOfType("turn/completed").map((event) => event.status);
   }
 
+  function userMessages(): { turn: number; text: string }[] {
+    const events = assembleCapturedThreadEvents(output.messages, "acp");
+    const turnIds = events.flatMap((event) =>
+      event.type === "turn/started" && event.scope.kind === "turn"
+        ? [event.scope.turnId]
+        : [],
+    );
+    return events.flatMap((event) =>
+      event.type === "item/completed" && event.item.type === "userMessage"
+        ? [
+            {
+              turn:
+                event.scope.kind === "turn"
+                  ? turnIds.indexOf(event.scope.turnId) + 1
+                  : 0,
+              text: event.item.content
+                .flatMap((part) => (part.type === "text" ? [part.text] : []))
+                .join(""),
+            },
+          ]
+        : [],
+    );
+  }
+
+  async function runTurnWithExternalUserMessage(
+    providerThreadId: string,
+  ): Promise<void> {
+    await runPromptedTurn(providerThreadId, "then-external-user-message");
+    await waitForTurnStartedCount(2);
+    await waitFor(
+      () =>
+        agentMessageTexts().includes("reply to the other client")
+          ? true
+          : undefined,
+      "the agent's reply to the other client",
+    );
+  }
+
   it("does not show what an agent says before its first prompt, and does not open a turn that would block the prompt", async () => {
     const { providerThreadId } = await startThread({
       envVars: { FAKE_ACP_STARTUP_BANNER: "fake agent v1\n\n## Skills" },
@@ -5274,6 +5312,49 @@ describe("acp bridge: work the agent starts on its own", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("shows a message another client sends to the session in the agent's own turn, and not the agent's echo of bb's prompt", async () => {
+    const { providerThreadId } = await startThread();
+    await runTurnWithExternalUserMessage(providerThreadId);
+
+    expect(userMessages()).toEqual([
+      { turn: 2, text: "message from another client" },
+    ]);
+    expect(agentMessageTexts()).toEqual([
+      "prompted reply",
+      "reply to the other client",
+    ]);
+    expect(threadEventsOfType("provider/unhandled")).toEqual([]);
+  });
+
+  it("does not show the history the agent replays when bb restores the session", async () => {
+    const envVars = {
+      FAKE_ACP_LOAD_SESSION: "1",
+      FAKE_ACP_REPLAY_ON_LOAD: "1",
+    };
+    const first = await startThread({ envVars });
+    await stopThread(first.providerThreadId);
+    const resumeId = sendRequest("thread/resume", {
+      threadId: first.bbThreadId,
+      cwd: workspaceDir,
+      instructionMode: "append",
+      options: executionOptions({
+        providerOptions: { acpLaunchSpec: acpLaunchSpec({ envVars }) },
+      }),
+      providerThreadId: first.providerThreadId,
+    });
+    expect((await waitForResponse(resumeId)).error).toBeUndefined();
+
+    await runTurnWithExternalUserMessage(first.providerThreadId);
+
+    expect(userMessages()).toEqual([
+      { turn: 2, text: "message from another client" },
+    ]);
+    expect(agentMessageTexts()).toEqual([
+      "prompted reply",
+      "reply to the other client",
+    ]);
   });
 
   it("runs a steer that arrives during the agent's own turn as a prompt inside that turn", async () => {

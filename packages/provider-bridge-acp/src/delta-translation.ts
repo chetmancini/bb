@@ -64,6 +64,7 @@ import {
   acpPlanUpdateSchema,
   acpToolCallUpdateEventSchema,
   acpUsageUpdateSchema,
+  acpUserMessageChunkUpdateSchema,
   extractAcpContentText,
   type AcpSessionUpdate,
   type AcpStopReason,
@@ -643,6 +644,24 @@ export function createAcpDeltaTranslator(
     const rawEvent = updateEnvelope(context, update);
 
     switch (update.sessionUpdate) {
+      case "user_message_chunk": {
+        const parsed = acpUserMessageChunkUpdateSchema.safeParse(update);
+        const text = parsed.success
+          ? extractAcpContentText(parsed.data.content)
+          : undefined;
+        if (text === undefined) {
+          return suppressedUnhandled(rawEvent);
+        }
+        if (text === "") {
+          return [];
+        }
+        return [
+          closeThoughtStream(),
+          closeAssistantStream(),
+          { kind: "input.provider", text },
+        ];
+      }
+
       case "agent_message_chunk": {
         const parsed = acpAgentMessageChunkUpdateSchema.safeParse(update);
         const text = parsed.success

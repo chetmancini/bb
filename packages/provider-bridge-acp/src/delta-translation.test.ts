@@ -1421,14 +1421,35 @@ describe("acp delta translation (moved from the legacy adapter suite)", () => {
     ]);
   });
 
+  it("shows a user message the agent reports between its replies, apart from both replies", () => {
+    const harness = startedHarness();
+
+    const events = [
+      { sessionUpdate: "agent_message_chunk", text: "first reply" },
+      { sessionUpdate: "user_message_chunk", text: "a question" },
+      { sessionUpdate: "agent_message_chunk", text: "second reply" },
+    ].flatMap(({ sessionUpdate, text }) =>
+      harness.translate(
+        updateEvent({ sessionUpdate, content: { type: "text", text } }),
+      ),
+    );
+    events.push(...harness.translate(turnCompletedEvent("end_turn")));
+
+    expect(completedItems(events)).toMatchObject([
+      { type: "agentMessage", text: "first reply" },
+      { type: "userMessage", content: [{ type: "text", text: "a question" }] },
+      { type: "agentMessage", text: "second reply" },
+    ]);
+  });
+
   it("drops noise updates and reports unknown updates", () => {
     const harness = startedHarness();
 
     expect(
       harness.translate(
         updateEvent({
-          sessionUpdate: "user_message_chunk",
-          content: { type: "text", text: "replayed" },
+          sessionUpdate: "available_commands_update",
+          availableCommands: [],
         }),
       ),
     ).toEqual([]);
