@@ -2137,6 +2137,17 @@ function handleElicitationRequest(
     responder.result({ action: "cancel" });
     return;
   }
+  const duringSetup = session.providerThreadId === "";
+  if (
+    duringSetup &&
+    (!isJsonObject(params) ||
+      (typeof params["requestId"] !== "string" &&
+        typeof params["requestId"] !== "number") ||
+      params["sessionId"] !== undefined)
+  ) {
+    responder.result({ action: "decline" });
+    return;
+  }
   if (session.activePromptKind === "compaction") {
     answerWithoutUser(session, responder, COMPACTION_QUESTION_CAUSE);
     return;
@@ -2160,7 +2171,7 @@ function handleElicitationRequest(
   void sendRuntimeRequest(
     BRIDGE_INBOUND_REQUEST_METHODS.interactionRequest,
     {
-      providerThreadId: session.providerThreadId,
+      ...(duringSetup ? {} : { providerThreadId: session.providerThreadId }),
       threadId: session.bbThreadId,
       turnId: null,
       payload: plan.payload,
@@ -2973,6 +2984,7 @@ async function startAgentSession(
         `ACP agent "${agentLabel}" exited while its session was being set up`,
       );
     }
+    finishAgentTurn(session, "end_turn");
     session.providerThreadId = sessionId;
     bbThreadIdByProviderThreadId.set(sessionId, bbThreadId);
     sendNotification(BRIDGE_NOTIFICATION_METHODS.threadIdentity, {
@@ -3009,6 +3021,7 @@ async function startAgentSession(
     unrestoredThreads.delete(bbThreadId);
     return session;
   } catch (error) {
+    finishAgentTurn(session, "cancelled");
     session.stopping = true;
     session.deferStartEmit = undefined;
     await connection.kill();
@@ -3113,6 +3126,7 @@ function agentTurnHasOpenWork(session: AcpThreadSession): boolean {
 }
 
 function armAgentTurnQuietTimer(session: AcpThreadSession): void {
+  if (session.providerThreadId === "") return;
   clearAgentTurnQuietTimer(session);
   const timer = setTimeout(() => {
     if (session.agentTurnQuietTimer !== timer) {

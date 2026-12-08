@@ -161,6 +161,12 @@ deltas and owns every timeline invariant:
   `interaction/request` carries an approval, a user question, or a
   plugin-defined request (`"<pluginId>/<name>"`); the resolution pairs with
   the payload kind ([provider-plugin-api.md](provider-plugin-api.md) §4).
+  During thread setup, a bridge can open a turn and send a user question with
+  `threadId` and `turnId: null` before it has a `providerThreadId`. The runtime
+  accepts this only from the bridge that owns the starting thread and only
+  until that bridge reports its provider session ID.
+  The ACP client advertises startup forms as
+  `clientCapabilities.elicitation.form._meta["app.getbb/requestScopedElicitation"]`.
 - **Withdrawn requests.** A bridge that stops waiting on an
   `interaction/request` or `item/tool/call` it sent (the provider answered
   or cancelled it, it timed out, or the session ended) sends

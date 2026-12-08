@@ -40,6 +40,46 @@ const fullModeOptions: ProviderExecutionContext = {
   additionalWorkspaceWriteRoots: [],
 };
 
+it("requires a bb thread and an unbound turn for a startup question", () => {
+  const adapter = makeAdapter();
+  const params = {
+    threadId: "bb-thread",
+    turnId: null,
+    payload: {
+      kind: "user_question",
+      questions: [
+        {
+          id: "project",
+          prompt: "Choose a Project",
+          options: [{ value: "p1", label: "Project" }],
+          allowFreeText: false,
+          multiSelect: false,
+          required: true,
+        },
+      ],
+    },
+  };
+  const request = { id: 1, method: "interaction/request", params };
+  const decoded = adapter.decodeInteractiveRequest(request);
+  expect(decoded).toMatchObject({
+    threadId: "bb-thread",
+    turnId: null,
+  });
+  expect(decoded?.providerThreadId).toBeUndefined();
+  expect(
+    adapter.decodeInteractiveRequest({
+      ...request,
+      params: { ...params, threadId: undefined },
+    }),
+  ).toBeNull();
+  expect(
+    adapter.decodeInteractiveRequest({
+      ...request,
+      params: { ...params, turnId: "turn-1" },
+    }),
+  ).toBeNull();
+});
+
 describe("handshake version gate", () => {
   it("rejects a bridge on another protocol version with a legible error", () => {
     const adapter = makeAdapter();

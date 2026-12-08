@@ -6919,7 +6919,9 @@ describe("acp bridge: questions the agent asks", () => {
       (request) => request.method === "initialize",
     );
     expect(initialize?.params?.["clientCapabilities"]).toMatchObject({
-      elicitation: { form: {} },
+      elicitation: {
+        form: { _meta: { "app.getbb/requestScopedElicitation": true } },
+      },
     });
   });
 

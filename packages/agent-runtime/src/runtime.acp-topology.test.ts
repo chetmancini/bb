@@ -44,6 +44,59 @@ describe("acp process topology", () => {
     rmSync(workspaceDir, { recursive: true, force: true });
   });
 
+  it("routes a startup form through the runtime before recording the ACP session ID", async () => {
+    const runtime = withBridgeLaunch(
+      createAgentRuntime({
+        workspacePath: workspaceDir,
+        env: {},
+        onEvent: () => {},
+        onProcessExit: () => {},
+        onToolCall: async () => ({ contentItems: [], success: true }),
+        onInteractiveRequest: async (request) => {
+          expect(request).toMatchObject({
+            threadId: "t1",
+            providerThreadId: "t1",
+            payload: { kind: "user_question", questions: [{ id: "project" }] },
+          });
+          return {
+            kind: "user_answer",
+            answers: { project: { selected: ["p2"] } },
+          };
+        },
+        threadCreation: { requestTimeoutMs: 5_000 },
+      }),
+      createScriptedEchoLaunch({
+        pluginId: "provider-acp",
+        digest: "acp-v1",
+        modulePath: acpBridgeModulePath,
+        capabilities: { fork: "tip" },
+        providerOptions: {
+          acpLaunchSpec: {
+            displayName: "Fake ACP",
+            command: process.execPath,
+            args: [fakeAgentPath],
+            env: { FAKE_ACP_STARTUP_ELICITATION: "1" },
+          },
+        },
+      }),
+    );
+    runtimes.push(runtime);
+
+    const { providerThreadId } = await runtime.startThread({
+      environmentId: "env-1",
+      projectId: "p1",
+      providerId: "acp",
+      threadId: "t1",
+      options: fullRuntimeOptions,
+    });
+    expect(providerThreadId).not.toBe("t1");
+    expect(runtime.getProviderSession("t1")).toEqual({
+      providerId: "acp",
+      providerThreadId,
+    });
+    expect(runtime.getActiveTurnId("t1")).toBeNull();
+  }, 15_000);
+
   it("reaps the agent under construction when the runtime times out thread construction", async () => {
     const setTimeoutReal = setTimeout;
     const readyFile = join(workspaceDir, "agent-ready");

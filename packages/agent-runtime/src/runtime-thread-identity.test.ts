@@ -7,6 +7,43 @@ import {
 } from "./runtime-thread-identity.js";
 
 describe("RuntimeThreadIdentityRegistry", () => {
+  it("routes a startup question only to a thread owned by that bridge before its session is recorded", () => {
+    const registry = new RuntimeThreadIdentityRegistry();
+    const providerState = registry.createProviderState({ providerId: "acp" });
+    const otherProcess = registry.createProviderState({ providerId: "acp" });
+    const target = { providerThreadId: undefined, startupThreadId: "thread-1" };
+    registry.registerThreadProvider({
+      providerId: "acp",
+      providerState,
+      threadId: "thread-1",
+    });
+
+    expect(
+      registry.resolveBbThreadIdForProviderThread({
+        ...target,
+        providerState: otherProcess,
+      }),
+    ).toBeUndefined();
+    expect(
+      registry.resolveBbThreadIdForProviderThread({ ...target, providerState }),
+    ).toBe("thread-1");
+
+    registry.recordProviderThreadIdentity({
+      providerState,
+      threadId: "thread-1",
+      providerThreadId: "c1",
+    });
+    expect(
+      registry.resolveBbThreadIdForProviderThread({ ...target, providerState }),
+    ).toBeUndefined();
+    expect(
+      registry.resolveBbThreadIdForProviderThread({
+        providerState,
+        providerThreadId: "c1",
+      }),
+    ).toBe("thread-1");
+  });
+
   it("records provider ownership and resolves provider thread identities", () => {
     const registry = new RuntimeThreadIdentityRegistry();
     const providerState = registry.createProviderState({ providerId: "codex" });

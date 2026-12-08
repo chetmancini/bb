@@ -683,9 +683,8 @@ export function createBridgeProtocolAdapter(
       if (!parsed.success) {
         return null;
       }
-      const { threadId, ...decoded } = parsed.data;
-      let turnId = decoded.turnId;
-      let payload = decoded.payload;
+      const { threadId } = parsed.data;
+      let { turnId, payload } = parsed.data;
       if (threadId !== undefined) {
         turnId =
           turnId === null
@@ -704,12 +703,11 @@ export function createBridgeProtocolAdapter(
         }
       }
       return {
+        ...parsed.data,
         requestId: request.id,
         method: request.method,
-        providerThreadId: decoded.providerThreadId,
         turnId,
         payload,
-        ...(threadId ? { threadId } : {}),
       };
     },
 

@@ -25,6 +25,7 @@ interface RecordProviderThreadIdentityArgs {
 interface ResolveBbThreadIdForProviderThreadArgs {
   providerState: RuntimeProviderIdentityState;
   providerThreadId: string | undefined;
+  startupThreadId?: string | undefined;
 }
 
 interface ForgetThreadArgs {
@@ -94,6 +95,15 @@ export class RuntimeThreadIdentityRegistry {
     args: ResolveBbThreadIdForProviderThreadArgs,
   ): string | undefined {
     if (!args.providerThreadId) {
+      const { startupThreadId } = args;
+      if (
+        args.providerThreadId === undefined &&
+        startupThreadId !== undefined &&
+        args.providerState.threadIds.has(startupThreadId) &&
+        !this.threadToProviderThread.has(startupThreadId)
+      ) {
+        return startupThreadId;
+      }
       return undefined;
     }
 

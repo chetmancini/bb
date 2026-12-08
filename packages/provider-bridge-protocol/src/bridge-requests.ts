@@ -1,4 +1,7 @@
-import { pendingInteractionPayloadSchema } from "@bb/domain";
+import {
+  pendingInteractionPayloadSchema,
+  userQuestionPendingInteractionPayloadSchema,
+} from "@bb/domain";
 import { z } from "zod";
 
 export const BRIDGE_INBOUND_REQUEST_METHODS = {
@@ -32,11 +35,17 @@ export const toolCallResultSchema = z
   })
   .passthrough();
 
-export const interactionRequestParamsSchema = z
-  .object({
+export const interactionRequestParamsSchema = z.union([
+  z.object({
     providerThreadId: z.string().min(1),
     threadId: z.string().min(1).optional(),
-    turnId: z.union([z.string().min(1), z.null()]),
+    turnId: z.string().min(1).nullable(),
     payload: pendingInteractionPayloadSchema,
-  })
-  .passthrough();
+  }),
+  z.object({
+    providerThreadId: z.undefined().optional(),
+    threadId: z.string().min(1),
+    turnId: z.null(),
+    payload: userQuestionPendingInteractionPayloadSchema,
+  }),
+]);

@@ -681,16 +681,6 @@ export function createAgentRuntime(options: AgentRuntimeOptions): AgentRuntime {
     });
   }
 
-  function resolveBbThreadIdForProcess(
-    proc: ProviderProcess,
-    providerThreadId: string | undefined,
-  ): string | undefined {
-    return threadIdentityRegistry.resolveBbThreadIdForProviderThread({
-      providerState: proc.identity,
-      providerThreadId,
-    });
-  }
-
   function formatProviderRequestKindForSentence(
     requestKind: RuntimeProviderRequestKind,
   ): string {
@@ -700,15 +690,21 @@ export function createAgentRuntime(options: AgentRuntimeOptions): AgentRuntime {
   function resolveProviderRequestThreadId(
     args: ResolveProviderRequestThreadIdArgs,
   ): string | null {
-    const resolvedThreadId = resolveBbThreadIdForProcess(
-      args.proc,
-      args.providerThreadId,
-    );
+    const resolvedThreadId =
+      threadIdentityRegistry.resolveBbThreadIdForProviderThread({
+        providerState: args.proc.identity,
+        providerThreadId: args.providerThreadId,
+        startupThreadId: args.threadIdHint,
+      });
     if (!resolvedThreadId) {
+      const target =
+        args.providerThreadId === undefined
+          ? `starting thread "${args.threadIdHint}"`
+          : `provider thread "${args.providerThreadId}"`;
       sendJsonRpcError({
         child: args.proc.child,
         id: args.parsedId,
-        message: `Unable to resolve BB thread id for ${args.requestKind} on provider thread "${args.providerThreadId}"`,
+        message: `Unable to resolve BB thread id for ${args.requestKind} on ${target}`,
       });
       return null;
     }

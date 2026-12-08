@@ -44,14 +44,15 @@ export interface DecodedToolCallRequest {
   threadId?: string;
 }
 
-export interface DecodedInteractiveRequest {
+export type DecodedInteractiveRequest = {
   requestId: string | number;
   method: string;
-  providerThreadId: string;
   turnId: string | null;
   payload: PendingInteractionPayload;
-  threadId?: string;
-}
+} & (
+  | { providerThreadId: string; threadId?: string }
+  | { providerThreadId?: undefined; threadId: string }
+);
 
 export interface PreparedProviderCommandDispatch {
   rollback(): void;

@@ -398,7 +398,13 @@ function acpClientCapabilities(fsAccess: boolean, elicitation: boolean) {
     terminal: false,
     auth: { terminal: true },
     session: { compaction: {} },
-    ...(elicitation ? { elicitation: { form: {} } } : {}),
+    ...(elicitation
+      ? {
+          elicitation: {
+            form: { _meta: { "app.getbb/requestScopedElicitation": true } },
+          },
+        }
+      : {}),
   };
 }
 

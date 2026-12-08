@@ -101,7 +101,7 @@ interface RuntimeProviderRequestProcess {
 
 export interface ResolveRuntimeProviderRequestThreadIdArgs {
   parsedId: string | number;
-  providerThreadId: string;
+  providerThreadId: string | undefined;
   requestKind: RuntimeProviderRequestKind;
   threadIdHint: string | undefined;
 }
@@ -289,7 +289,7 @@ function handleInteractiveProviderRequest(
     threadId: resolvedThreadId,
     turnId: resolvedTurnId,
     providerId,
-    providerThreadId: interactiveReq.providerThreadId,
+    providerThreadId: interactiveReq.providerThreadId ?? resolvedThreadId,
     providerRequestId: scopeProviderRequestId(
       args.providerProcess.interactiveRequestScope,
       interactiveReq.requestId,

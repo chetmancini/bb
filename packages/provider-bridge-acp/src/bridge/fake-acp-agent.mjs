@@ -1320,6 +1320,26 @@ async function handleMessage(message) {
       if (sessionNewDelayMs > 0) {
         await sleep(sessionNewDelayMs);
       }
+      if (process.env.FAKE_ACP_STARTUP_ELICITATION === "1") {
+        const answer = await requestClient("elicitation/create", {
+          requestId: message.id,
+          mode: "form",
+          message: "Choose a Project",
+          requestedSchema: {
+            type: "object",
+            properties: { project: { type: "string", enum: ["p1", "p2"] } },
+            required: ["project"],
+          },
+        });
+        if (answer.action !== "accept" || answer.content?.project !== "p2") {
+          send({
+            jsonrpc: "2.0",
+            id: message.id,
+            error: { code: -32800, message: "Project selection cancelled" },
+          });
+          return;
+        }
+      }
       activeSessionId = sessionId;
       captureMcpServers(message);
       sendSessionResponse(message, {
